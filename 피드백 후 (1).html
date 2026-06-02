@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StatCert - 데이터 커리어 매칭</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #005088;
+            --secondary: #00a8e8;
+            --dark: #0f172a;
+            --light: #f8fafc;
+            --border: #e2e8f0;
+            --transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            --google-blue: #4285F4;
+            --google-green: #34A853;
+        }   
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body { 
+            font-family: 'Noto Sans KR', sans-serif; 
+            font-weight: 700; /* 전체 기본 텍스트 굵게 설정 */
+            background-color: var(--light); 
+            color: var(--dark); 
+            overflow: hidden; /* 전체 페이지 수평 스크롤 방지 */
+        }
+
+        /* 1. 네비게이션: 고정 높이 및 최상위 z-index 배치 */
+        nav {
+            position: fixed; top: 0; width: 100%; height: 70px; padding: 0 5%;
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);
+            z-index: 3000; /* 서브 섹션보다 높게 설정하여 항상 상단 노출 */
+            box-shadow: 0 2px 20px rgba(0,0,0,0.05);
+        }
+        .logo { font-size: 24px; font-weight: 700; color: var(--primary); font-family: 'Poppins'; cursor: pointer; }
+        nav ul { display: flex; list-style: none; gap: 30px; align-items: center; }
+        nav ul li a { text-decoration: none; color: var(--dark); font-weight: 700; cursor: pointer; }
+        nav ul li a:hover { color: var(--secondary); }
+
+        .external-link {
+            color: var(--primary) !important;
+            font-weight: 700 !important;
+        }
+
+        /* 2. 홈 섹션 */
+        #home { 
+            height: 100vh;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding-top: 70px;
+        }
+
+        .home-inner {
+            margin: auto;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 0;
+        }
+
+        .intro-text { text-align: center; margin-bottom: 3vh; flex-shrink: 0; }
+        .intro-text h1 { font-size: clamp(28px, 5vh, 45px); font-weight: 700; margin-bottom: 10px; color: var(--primary); }
+        .intro-text p { font-size: clamp(14px, 2vh, 18px); font-weight: 700; color: #475569; }
+
+        /* 3. 가로 스크롤 영역 */
+        .horizontal-scroll-wrapper {
+            width: 100%;
+            display: flex;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            padding-bottom: 30px;
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+            flex-shrink: 0;
+        }
+        .horizontal-scroll-wrapper::-webkit-scrollbar { display: none; }
+
+        .horizontal-scroll-wrapper::before,
+        .horizontal-scroll-wrapper::after {
+            content: '';
+            flex: 0 0 calc(50vw - 175px);
+        }
+
+        .menu-card {
+            flex: 0 0 350px;
+            height: clamp(400px, 55vh, 550px);
+            margin: 0 15px;
+            position: relative;
+            border-radius: 30px;
+            overflow: hidden;
+            cursor: pointer;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            transition: var(--transition);
+            scroll-snap-align: center;
+        }
+
+        .card-bg {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-size: cover; background-position: center;
+            transition: var(--transition); z-index: 1;
+        }
+        .menu-card:hover .card-bg { transform: scale(1.1); }
+
+        .card-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, transparent 30%, rgba(15, 23, 42, 0.9));
+            z-index: 2; display: flex; flex-direction: column; justify-content: flex-end;
+            padding: 40px; color: white; text-align: left;
+        }
+        .card-overlay i { font-size: 32px; margin-bottom: 15px; color: var(--secondary); }
+        .card-overlay h2 { font-size: 26px; font-weight: 700; margin-bottom: 10px; }
+        .card-overlay p { font-size: 14px; font-weight: 700; opacity: 0.9; }
+
+        /* 4. 서브 섹션 (네비게이션 높이만큼 상단 여백 보정) */
+        .sub-section { 
+            display: none; 
+            position: fixed; top: 0; left: 0; 
+            width: 100%; height: 100vh;
+            background: var(--light); 
+            z-index: 2000;
+            overflow-y: auto;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 70px; /* 네비게이션 영역 확보 */
+        }
+        .sub-section.active { display: flex; animation: fadeIn 0.4s ease-out; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .content-container {
+            width: 95%; max-width: 1200px; /* 테이블 좌우 배치를 위해 최대 너비 확장 */
+            margin: 40px auto 60px; /* 고정 여백으로 조정 */
+            text-align: center;
+        }
+
+        .back-btn { 
+            position: absolute; top: 95px; left: 5%; /* 네비게이션 아래로 배치 조정 */
+            color: var(--primary); cursor: pointer; font-weight: 700; font-size: 16px;
+            z-index: 2100;
+        }
+
+        .white-box { 
+            background: white; padding: 40px; border-radius: 30px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05); margin-top: 20px;
+        }
+        .option-btn {
+            display: block; width: 100%; padding: 20px; margin: 15px 0;
+            border: 2px solid #e2e8f0; border-radius: 15px; background: white;
+            font-size: 18px; cursor: pointer; transition: 0.3s;
+            text-align: left; font-weight: 700;
+        }
+        .option-btn:hover { border-color: var(--primary); background: #f1f5f9; transform: translateX(3px); }
+        .option-btn b { color: var(--primary); display: block; margin-bottom: 5px; font-size: 19px; font-weight: 700; }
+        .option-btn span { font-size: 15px; color: #475569; font-weight: 700; }
+
+        /* 자격증 도서관 컨트롤러 (검색 & 탭) */
+        .library-controls { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 25px; flex-wrap: wrap; }
+        .search-box { position: relative; flex: 1; min-width: 280px; }
+        .search-box input { width: 100%; padding: 12px 16px 12px 45px; border: 1.5px solid var(--border); border-radius: 12px; font-size: 15px; font-weight: 700; outline: none; transition: var(--transition); }
+        .search-box input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0,80,136,0.1); }
+        .search-box i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 16px; }
+        
+        .tab-menu { display: flex; gap: 8px; background: #e2e8f0; padding: 6px; border-radius: 14px; }
+        .tab-btn { padding: 10px 20px; border: none; background: transparent; font-size: 14px; font-weight: 700; color: #475569; cursor: pointer; border-radius: 10px; transition: var(--transition); }
+        .tab-btn.active { background: white; color: var(--primary); font-weight: 700; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+
+       /* 인라인 펼침 패널 레이아웃 */
+        #library-layout-container {
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            border: 1px solid var(--border);
+            background: white;
+        }
+        table { width: 100%; border-collapse: collapse; min-width: 1100px; table-layout: fixed; text-align: left;}
+        th { background: var(--primary); color: white; padding: 15px; font-weight: 700; cursor: pointer; user-select: none; write-space: nowrap;}
+        th:hover { opacity: 0.9; }
+        th i { margin-left: 5px; font-size: 12px; opacity: 0.8; }
+       td { padding: 15px; border-bottom: 1px solid #e2e8f0; font-size: 15px; font-weight: 700; text-align: left; color: #1e293b;}
+
+/* 카테고리 변경시 글자 고정 */
+table th:nth-child(1),
+table td:nth-child(1) {
+    width: 34%;
+}
+
+table th:nth-child(2),
+table td:nth-child(2) {
+    width: 18%;
+}
+
+table th:nth-child(3),
+table td:nth-child(3) {
+    width: 16%;
+    text-align: center;
+}
+
+table th:nth-child(4),
+table td:nth-child(4) {
+    width: 16%;
+    text-align: center;
+}
+
+table th:nth-child(5),
+table td:nth-child(5) {
+    width: 16%;
+    text-align: center;
+}
+/* 행 아래 인라인 펼침 패널 */
+        .inline-detail-row td {
+            padding: 0 !important;
+            border-bottom: 2px solid var(--primary);
+        }
+
+        .detail-panel {
+            background: #f8fbff;
+            border-left: 4px solid var(--primary);
+            padding: 20px 28px;
+            text-align: left;
+            animation: fadeIn 0.25s ease;
+            width: 100%;
+        }
+
+        .detail-panel h4 { font-size: 17px; font-weight: 700; color: var(--primary); margin-bottom: 10px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; }
+        .detail-panel p { font-size: 14px; font-weight: 700; color: #334155; line-height: 1.8; }
+
+        tr.clickable-row { cursor: pointer; position: relative;}
+        tr.clickable-row:hover td { background-color: #f0f7ff; color: var(--primary); }
+
+        /* 배지 디자인 스타일 */
+        .badge { padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; display: inline-block; }
+        .badge-primary { background: #e0f2fe; color: #0369a1; } /* 국제/국가공인 */
+        .badge-success { background: #dcfce7; color: #15803d; } /* 국내/국가기술 */
+        
+        .cert-category-title {
+            font-size: 20px; color: var(--primary); font-weight: 700; text-align: left; margin: 10px 0 15px 5px;
+        }
+
+       
+        .hint { color: #64748b; margin-top: 20px; font-size: 14px; font-weight: 700; flex-shrink: 0; }
+        .progress-bar { width: 100%; background: #e2e8f0; height: 8px; border-radius: 4px; margin-bottom: 20px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--secondary); width: 0%; transition: width 0.3s ease; }
+
+        /* 캘린더 전용 스타일 */
+        .cal-btn {
+            background: var(--google-blue); color: white; border: none;
+            padding: 8px 16px; border-radius: 10px; cursor: pointer;
+            font-size: 14px; font-weight: 700; transition: 0.2s;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .cal-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .cal-btn.green { background: var(--google-green); }
+
+        .cal-card {
+            padding: 20px; border: 1px solid #e2e8f0; border-radius: 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 15px; margin-bottom: 15px; text-align: left;
+        }
+        .cal-card-info h4 { font-size: 18px; font-weight: 700; color: var(--dark); }
+        .cal-card-info p { font-size: 14px; font-weight: 700; color: #475569; margin-top: 5px; line-height: 1.5; }
+        .cal-btn-group { display: flex; gap: 8px; }
+
+        /* 닫기 버튼 */
+       .close-panel {
+    position: absolute;
+    top: 10px;
+    right: 14px;
+    background: transparent;
+    border: none;
+    color: #ef4444;
+    font-size: 34px;
+    font-weight: 400;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    z-index: 10001;
+    transition: 0.2s;
+}
+#scheduleTable {
+    min-width: 1350px;
+    table-layout: auto;
+}
+
+#scheduleTable th,
+#scheduleTable td {
+    white-space: nowrap;
+    padding: 15px 10px;
+    vertical-align: middle;
+}
+
+#scheduleTable th:nth-child(1),
+#scheduleTable td:nth-child(1) { min-width: 180px; }
+
+#scheduleTable th:nth-child(2),
+#scheduleTable td:nth-child(2) { min-width: 260px; }
+
+#scheduleTable th:nth-child(3),
+#scheduleTable td:nth-child(3) { min-width: 180px; }
+
+#scheduleTable th:nth-child(4),
+#scheduleTable td:nth-child(4) { min-width: 220px; }
+
+#scheduleTable th:nth-child(5),
+#scheduleTable td:nth-child(5) { min-width: 120px; }
+
+#scheduleTable th:nth-child(6),
+#scheduleTable td:nth-child(6) { min-width: 160px; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <div class="logo" onclick="location.reload()">StatCert</div>
+        <ul>
+            <li><a onclick="showSection('home')">홈</a></li>
+            <li><a onclick="showSection('quiz')">매칭</a></li>
+            <li><a onclick="showSection('library')">도서관</a></li>
+            <li><a onclick="showSection('schedule')">일정</a></li>
+            <li><a onclick="showSection('calendar-sync')">캘린더</a></li>
+            <li><a href="https://thechoa.chosun.ac.kr/clientMain/a/t/main.do" target="_blank" rel="noopener noreferrer" class="external-link">더조아</a></li>
+        </ul>
+    </nav>
+
+    <section id="home" class="active">
+        <div class="home-inner">
+            <div class="intro-text">
+                <h1>StatCert</h1>
+                
+            </div>
+
+            <div class="horizontal-scroll-wrapper" id="scrollContainer">
+                <div class="menu-card" onclick="showSection('quiz')">
+                    <div class="card-bg" style="background-image: url('https://picsum.photos/id/180/800/1200');"></div>
+                    <div class="card-overlay">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <h2>자격증 매칭</h2>
+                        <p>성향에 맞는 자격증을 추천합니다.</p>
+                    </div>
+                </div>
+
+                <div class="menu-card" onclick="showSection('library')">
+                    <div class="card-bg" style="background-image: url('https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&q=80&w=800');"></div>
+                    <div class="card-overlay">
+                        <i class="fa-solid fa-book-open"></i>
+                        <h2>자격증 도서관</h2>
+                        <p>자격증 종합 가이드북.</p>
+                    </div>
+                </div>
+
+                <div class="menu-card" onclick="showSection('schedule')">
+                    <div class="card-bg" style="background-image: url('https://images.unsplash.com/photo-1506784983877-45594efa4cbe?auto=format&fit=crop&q=80&w=800');"></div>
+                    <div class="card-overlay">
+                        <i class="fa-solid fa-calendar-check"></i>
+                        <h2>시험 일정조회</h2>
+                        <p>2026년 주요 시험 일정을 확인하세요.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="hint"><i class="fa-solid fa-mouse"></i> 휠을 돌려 메뉴를 이동하세요</div>
+        </div>
+    </section>
+
+    <section id="quiz" class="sub-section">
+        <div class="back-btn" onclick="showSection('home')"><i class="fa-solid fa-arrow-left"></i> 홈으로</div>
+        <div class="content-container">
+            <h1 id="step-indicator" style="font-weight: 700;">자격증 매칭 테스트</h1>
+            <div class="white-box">
+                <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+                <h2 id="q-title" style="margin-bottom: 30px; text-align: left; font-size: 22px; font-weight: 700; line-height: 1.5;">질문 로딩중...</h2>
+                <div id="options-container">
+                    <button class="option-btn" onclick="selectOption('A')" id="optA"><b style="font-weight: 700;">선택지 A</b><span>설명</span></button>
+                    <button class="option-btn" onclick="selectOption('B')" id="optB"><b style="font-weight: 700;">선택지 B</b><span>설명</span></button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="result" class="sub-section">
+        <div class="back-btn" onclick="showSection('home')"><i class="fa-solid fa-arrow-left"></i> 홈으로</div>
+        <div class="content-container">
+            <h1 style="font-weight: 700;">테스트 결과</h1>
+            <div class="white-box" style="border-top: 10px solid var(--secondary); text-align: left;">
+                <p style="color:var(--secondary); font-weight: 700; margin-bottom: 10px; text-align: center;">당신에게 가장 적합한 커리어 그룹은</p>
+                <h2 id="res-title" style="font-size: 28px; font-weight: 700; margin-bottom: 20px; text-align: center; color: var(--primary);">결과 명칭</h2>
+                <p id="res-desc" style="font-size: 16px; font-weight: 700; color: #334155; margin-bottom: 30px; line-height: 1.6; padding: 0 10px;">상세 설명</p>
+                
+                <h4 style="margin-bottom: 15px; font-weight: 700; border-bottom: 2px solid #eee; padding-bottom: 8px;"><i class="fa-solid fa-award"></i> 추천 자격증 리스트</h4>
+                <div id="recommended-list" style="display: grid; gap: 12px; margin-bottom: 30px;">
+                </div>
+
+                <button class="option-btn" style="background: var(--primary); color: white; text-align: center; font-weight: 700;" onclick="showSection('quiz')">다시 테스트하기</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="library" class="sub-section">
+        <div class="back-btn" onclick="showSection('home')"><i class="fa-solid fa-arrow-left"></i> 홈으로</div>
+        <div class="content-container">
+            <h1 style="font-weight: 700;">자격증 도서관</h1>
+            <p style="color: #475569; font-weight: 700; margin-top: 5px; text-align: left;">* 준비기간 및 난이도는 베이스와 환경에 따라 차이가 있을 수 있습니다. 행을 클릭하면 우측 말풍선에 상세 안내가 나타납니다.</p>
+            
+            <div class="cert-category-title"><i class="fa-solid fa-database"></i> 자격증 통합 마스터 인덱스</div>
+            
+            <div class="library-controls">
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="certSearch" oninput="filterCertificates()" placeholder="찾으시는 자격증명 또는 키워드를 입력하세요...">
+                </div>
+                <div class="tab-menu">
+                    <button class="tab-btn active" onclick="switchTab('all', this)">전체보기</button>
+                    <button class="tab-btn" onclick="switchTab('finance', this)">금융/회계/경영</button>
+                    <button class="tab-btn" onclick="switchTab('it', this)">데이터/IT</button>
+                    <button class="tab-btn" onclick="switchTab('trade', this)">무역/인사</button>
+                </div>
+            </div>
+
+            <div id="library-layout-container">
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th onclick="sortData('name')">자격증명 <i class="fa-solid fa-sort"></i></th>
+                                <th onclick="sortData('field')">분야 <i class="fa-solid fa-sort"></i></th>
+                                <th onclick="sortData('difficulty')">난이도 <i class="fa-solid fa-sort"></i></th>
+                                <th onclick="sortData('duration')">준비기간 <i class="fa-solid fa-sort"></i></th>
+                                <th onclick="sortData('type')">유형 <i class="fa-solid fa-sort"></i></th>
+                            </tr>
+                        </thead>
+                        <tbody id="certTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+   <section id="schedule" class="sub-section">
+    <div class="back-btn" onclick="showSection('home')"><i class="fa-solid fa-arrow-left"></i> 홈으로</div>
+    <div class="content-container">
+        <h1 style="font-weight: 700;">2026 시험 일정조회</h1>
+        <p style="color: #475569; font-weight: 700; margin-top: 5px; text-align: left;">* 시험 일정은 매년 변동될 수 있으므로 각 주관기관 공식 홈페이지에서 최신 일정을 반드시 확인하세요.</p>
+
+        <div class="cert-category-title"><i class="fa-solid fa-calendar-check"></i> 2026년 시험 일정 인덱스</div>
+
+        <div class="library-controls">
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="scheduleSearch" oninput="filterScheduleBySearch()" placeholder="자격증명 또는 주관기관을 입력하세요...">
+            </div>
+            <div class="tab-menu">
+                <button class="tab-btn active" onclick="filterSchedule('all',this)">전체보기</button>
+                <button class="tab-btn" onclick="filterSchedule('finance',this)">금융/회계/경영</button>
+                <button class="tab-btn" onclick="filterSchedule('data',this)">데이터/IT</button>
+                <button class="tab-btn" onclick="filterSchedule('trade',this)">무역/인사</button>
+            </div>
+        </div>
+            <div class="white-box" style="padding:25px;">
+                <div class="table-responsive">
+                    <table id="scheduleTable">
+                        <thead>
+                            <tr>
+                                <th>자격증명</th>
+                                <th>시험 월/일정</th>
+                                <th>연간 횟수</th>
+                                <th>주관기관 공식 사이트</th>
+                                
+
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">공인재무분석사 (CFA)</b></td>
+                                <td>Lv1: 2·5·8·11월 / Lv2: 5·8·11월 / Lv3: 2·8월</td>
+                                <td>Lv1: 연4회 / Lv2: 연3회 / Lv3: 연2회</td>
+                                <td><a href="https://www.cfainstitute.org" target="_blank" style="color:var(--primary);font-weight:700;">CFA Institute (미국) →</a></td>
+                               
+                            
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">재무위험관리사 (FRM)</b></td>
+                                <td>5월, 11월</td>
+                                <td>연2회</td>
+                                <td><a href="https://www.garp.org" target="_blank" style="color:var(--primary);font-weight:700;">GARP (미국) →</a></td>
+                                
+                                
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">금융투자분석사</b></td>
+                                <td>상반기·하반기 / (일정 공고 기준)</td>
+                                <td>연2~3회</td>
+                                <td><a href="https://license.kofia.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국금융투자협회 →</a></td>
+                                
+                               
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">투자자산운용사</b></td>
+                                <td>상반기·하반기 / (일정 공고 기준)</td>
+                                <td>연2~3회</td>
+                                <td><a href="https://license.kofia.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국금융투자협회 →</a></td>
+                                
+                              
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">파생상품투자권유자문인력</b></td>
+                                <td>상시 CBT</td>
+                                <td>수시</td>
+                                <td><a href="https://license.kofia.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국금융투자협회 →</a></td>
+                                
+                                
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">공인회계사 (CPA)</b></td>
+                                <td>1차: 3월 / 2차: 6월</td>
+                                <td>연1회</td>
+                                <td><a href="https://www.kicpa.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국공인회계사회 →</a></td>
+                                
+                               
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">세무사</b></td>
+                                <td>1차: 4월 / 2차: 7월</td>
+                                <td>연1회</td>
+                                <td><a href="https://www.kacpta.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국세무사회/국세청 →</a></td>
+                                
+                            
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">국제회계사 (ACCA)</b></td>
+                                <td>3·6·9월 / (세션별)</td>
+                                <td>연3회</td>
+                                <td><a href="https://www.accaglobal.com/en/student/exams/exam-dates.html" target="_blank" style="color:var(--primary);font-weight:700;">ACCA (영국) →</a></td>
+                                
+                               
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">전산세무회계 1급</b></td>
+                                <td>1·3·4·6·8·10월 / (격월 격주 토요일)</td>
+                                <td>연6회</td>
+                                <td><a href="https://www.kacpta.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국세무사회 →</a></td>
+                             
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">재경관리사</b></td>
+                                <td>1·3·4·5·6·7·9·11월 / (삼일회계법인 주관)</td>
+                                <td>연8회</td>
+                                <td><a href="https://www.kicpa.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국공인회계사회 →</a></td>
+                             
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">경영지도사</b></td>
+                                <td>1차: 7월 / 2차: 11월</td>
+                                <td>연1회</td>
+                                <td><a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">중소벤처기업부 →</a></td>
+                                
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">유통관리사 2급</b></td>
+                                <td>5·8·11월</td>
+                                <td>연3회</td>
+                                <td><a href="https://license.korcham.net" target="_blank" style="color:var(--primary);font-weight:700;">대한상공회의소 →</a></td>
+                              
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">물류관리사</b></td>
+                                <td>7월</td>
+                                <td>연1회</td>
+                                <td><a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">국토교통부 →</a></td>
+                                
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">사회조사분석사 2급</b></td>
+                                <td>필기: 3·8월 / 실기: 5·10월</td>
+                                <td>연2회</td>
+                                <td><a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국산업인력공단 →</a></td>
+                        
+                            </tr>
+                            <tr data-cat="finance">
+                                <td><b style="font-weight:700;">소비자전문상담사 2급</b></td>
+                                <td>9월 (필기·실기)</td>
+                                <td>연1회</td>
+                                <td><a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국소비자원 →</a></td>
+                               
+                            </tr>
+                            <tr data-cat="trade">
+                                <td><b style="font-weight:700;">국제무역사 (ITS)</b></td>
+                                <td>3·7·11월</td>
+                                <td>연3회</td>
+                                <td><a href="https://newtradecampus.kita.net" target="_blank" style="color:var(--primary);font-weight:700;">한국무역협회(KITA) →</a></td>
+                           
+                            </tr>
+                            <tr data-cat="trade">
+                                <td><b style="font-weight:700;">무역영어 1급</b></td>
+                                <td>3·6·8·11월 / (연도별 변동 가능)</td>
+                                <td>연3~4회</td>
+                                <td><a href="https://license.korcham.net" target="_blank" style="color:var(--primary);font-weight:700;">대한상공회의소 →</a></td>
+                            
+                            </tr>
+                            <tr data-cat="trade">
+                                <td><b style="font-weight:700;">관세사</b></td>
+                                <td>1차: 3월 / 2차: 6월</td>
+                                <td>연1회</td>
+                                <td><a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">관세청 →</a></td>
+                                
+                            </tr>
+                            <tr data-cat="trade">
+                                <td><b style="font-weight:700;">원산지관리사</b></td>
+                                <td>5·11월</td>
+                                <td>연2회</td>
+                                <td><a href="https://newtradecampus.kita.net" target="_blank" style="color:var(--primary);font-weight:700;">한국무역협회(KITA) →</a></td>
+                               
+                            </tr>
+                            <tr data-cat="trade">
+                                <td><b style="font-weight:700;">무역관리사</b></td>
+                                <td>상·하반기</td>
+                                <td>연2~3회</td>
+                                <td><a href="https://newtradecampus.kita.net" target="_blank" style="color:var(--primary);font-weight:700;">한국무역협회(KITA) →</a></td>
+                              
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">빅데이터분석기사</b></td>
+                                <td>필기: 상반기(4~5월) / 필기: 하반기(9~10월)</td>
+                                <td>연2회</td>
+                                <td><a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a></td>
+                              
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">ADsP (데이터분석 준전문가)</b></td>
+                                <td>3·6·9·12월 / (분기별)</td>
+                                <td>연4회</td>
+                                <td><a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a></td>
+                               
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">SQL개발자 (SQLD)</b></td>
+                                <td>3·5·8·11월</td>
+                                <td>연4회</td>
+                                <td><a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a></td>
+                            
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">정보처리기사</b></td>
+                                <td>필기: 2·5·8월 / 실기: 4·7·10월</td>
+                                <td>연3회</td>
+                                <td><a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국산업인력공단 →</a></td>
+                          
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">ERP정보관리사 1급</b></td>
+                                <td>분기별 (2·4·6·8·10·12월)</td>
+                                <td>연4~8회</td>
+                                <td><a href="https://www.kicpa.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국공인회계사회 →</a></td>
+                            
+                            </tr>
+                            <tr data-cat="trade">
+                                <td><b style="font-weight:700;">공인노무사</b></td>
+                                <td>1차: 5월 / 2차: 8월</td>
+                                <td>연1회</td>
+                                <td><a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">고용노동부 →</a></td>
+                             
+                            </tr>
+                            <tr data-cat="trade">
+                                <td><b style="font-weight:700;">인사관리사 2급</b></td>
+                                <td>상·하반기</td>
+                                <td>연2~4회</td>
+                                <td><a href="https://www.kmtca.or.kr/" target="_blank" style="color:var(--primary);font-weight:700;">한국경영기술지도사회 →</a></td>
+                              
+                            </tr>
+                            <tr data-cat="trade">
+                                <td><b style="font-weight:700;">직업상담사 2급</b></td>
+                                <td>필기: 3·8월 / 실기: 5·10월</td>
+                                <td>연2회</td>
+                                <td><a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국산업인력공단 →</a></td>
+                           
+                            </tr>
+                            <tr data-cat="trade">
+                                <td><b style="font-weight:700;">국제공인인사관리사 (SHRM-CP)</b></td>
+                                <td>5·12월</td>
+                                <td>연2회</td>
+                                <td><a href="https://www.shrm.org/credentials/certifications/shrm-cp" target="_blank" style="color:var(--primary);font-weight:700;">SHRM (미국) →</a></td>
+                               
+                            </tr>
+                            <tr data-cat="trade">
+                                <td><b style="font-weight:700;">경제학능력인증시험 (TESAT)</b></td>
+                                <td>격월 (2·4·6·8·10·12월 예정)</td>
+                                <td>연6회</td>
+                                <td><a href="https://www.tesat.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국경제신문사 →</a></td>
+                              
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">데이터분석 전문가 (ADP)</b></td>
+                                <td>필기: 상·하반기 / 실기: 별도 일정</td>
+                                <td>연2회</td>
+                                <td><a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a></td>
+                             
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">데이터분석 준전문가 (ADsP)</b></td>
+                                <td>3·6·9·12월</td>
+                                <td>연4회</td>
+                                <td><a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a></td>
+                              
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">SQL 전문가 (SQLP)</b></td>
+                                <td>4·10월</td>
+                                <td>연2회</td>
+                                <td><a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a></td>
+                               
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">SQL 개발자 (SQLD)</b></td>
+                                <td>3·5·8·11월</td>
+                                <td>연4회</td>
+                                <td><a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a></td>
+                           
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">컴퓨터활용능력 1급</b></td>
+                                <td>상시 CBT (연중)</td>
+                                <td>상시</td>
+                                <td><a href="https://license.korcham.net" target="_blank" style="color:var(--primary);font-weight:700;">대한상공회의소 →</a></td>
+                            
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">SAS 국제자격증 (Base/Adv)</b></td>
+                                <td>상시 CBT (VUE 센터)</td>
+                                <td>수시</td>
+                                <td><a href="https://www.sas.com/ko_kr/training/home/int-certificate.html" target="_blank" style="color:var(--primary);font-weight:700;">SAS Institute →</a></td>
+                               
+                            </tr>
+                            <tr data-cat="data">
+                                <td><b style="font-weight:700;">경영정보시각화능력</b></td>
+                                <td>분기별 (상시 근접)</td>
+                                <td>연4~6회</td>
+                                <td><a href="https://license.korcham.net/co/examguide.do?cd=0108&mm=28" target="_blank" style="color:var(--primary);font-weight:700;">대한상공회의소 →</a></td>
+                             
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p style="text-align:left;margin-top:20px;font-size:13px;font-weight:700;color:#475569;line-height:1.8;">
+                    * 시험 일정은 매년 변동될 수 있으므로 각 주관기관 공식 홈페이지에서 최신 일정을 반드시 확인하세요.<br>
+                    * 비고에 구체적인 날짜가 있는 자격증은 해당 날짜에 직접 등록됩니다.
+                </p>
+            </div>
+        </div>
+    </section>
+
+``` `html
+<script>
+    function filterSchedule(cat, btn) {
+        document.querySelectorAll('[onclick^="filterSchedule"]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        window._scheduleCurrentCat = cat;
+        const keyword = document.getElementById('scheduleSearch') ? document.getElementById('scheduleSearch').value.toLowerCase() : '';
+        document.querySelectorAll('#scheduleTable tbody tr').forEach(row => {
+            const matchCat = cat === 'all' || row.dataset.cat === cat;
+            const matchKeyword = !keyword || row.innerText.toLowerCase().includes(keyword);
+            row.style.display = (matchCat && matchKeyword) ? '' : 'none';
+        });
+    }
+
+    function filterScheduleBySearch() {
+        const keyword = document.getElementById('scheduleSearch').value.toLowerCase();
+        const cat = window._scheduleCurrentCat || 'all';
+        document.querySelectorAll('#scheduleTable tbody tr').forEach(row => {
+            const matchCat = cat === 'all' || row.dataset.cat === cat;
+            const matchKeyword = !keyword || row.innerText.toLowerCase().includes(keyword);
+            row.style.display = (matchCat && matchKeyword) ? '' : 'none';
+        });
+    }
+
+    window._calCurrentCat = 'all';
+    function filterCalTab(cat, btn) {
+        document.querySelectorAll('[onclick^="filterCalTab"]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        window._calCurrentCat = cat;
+        const keyword = document.getElementById('calSearch').value.toLowerCase();
+        document.querySelectorAll('.cal-card[data-cat]').forEach(card => {
+            const matchCat = cat === 'all' || card.dataset.cat === cat;
+            const matchKeyword = !keyword || card.innerText.toLowerCase().includes(keyword);
+            card.style.display = (matchCat && matchKeyword) ? '' : 'none';
+        });
+    }
+
+    function filterCalBySearch() {
+        const keyword = document.getElementById('calSearch').value.toLowerCase();
+        const cat = window._calCurrentCat || 'all';
+        document.querySelectorAll('.cal-card[data-cat]').forEach(card => {
+            const matchCat = cat === 'all' || card.dataset.cat === cat;
+            const matchKeyword = !keyword || card.innerText.toLowerCase().includes(keyword);
+            card.style.display = (matchCat && matchKeyword) ? '' : 'none';
+        });
+    }
+</script>
+```
+
+   <section id="calendar-sync" class="sub-section">
+    <div class="back-btn" onclick="showSection('home')"><i class="fa-solid fa-arrow-left"></i> 홈으로</div>
+    <div class="content-container">
+        <h1 style="font-weight: 700;">구글 캘린더 일정 등록</h1>
+        <p style="color: #475569; font-weight: 700; margin-top: 5px; text-align: left;">* 구체적인 날짜가 확인된 자격증은 해당 날짜에 직접 등록됩니다. 그 외는 해당 월 기준으로 등록됩니다.</p>
+
+        <div class="cert-category-title"><i class="fa-solid fa-calendar-plus"></i> 자격증 캘린더 등록 인덱스</div>
+
+        <div class="library-controls">
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="calSearch" oninput="filterCalBySearch()" placeholder="자격증명 또는 주관기관을 입력하세요...">
+            </div>
+            <div class="tab-menu">
+                <button class="tab-btn active" onclick="filterCalTab('all',this)">전체보기</button>
+                <button class="tab-btn" onclick="filterCalTab('finance',this)">금융/회계/경영</button>
+                <button class="tab-btn" onclick="filterCalTab('data',this)">데이터/IT</button>
+                <button class="tab-btn" onclick="filterCalTab('trade',this)">무역/인사</button>
+            </div>
+        </div>
+        <div class="white-box" style="margin-top:20px;">
+            <p style="margin-bottom:10px;font-weight:700;color:#334155;">
+                원하는 자격증 일정을 구글 캘린더에 원클릭으로 저장하세요.
+            </p>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>📈 공인재무분석사 (CFA)</h4>
+                        <p>• 시험 월/일정: Lv1: 2·5·8·11월 / Lv2: 5·8·11월 / Lv3: 2·8월&nbsp;&nbsp;• Lv1: 연4회 / Lv2: 연3회 / Lv3: 연2회<br>
+                        • 주관: <a href="https://www.cfainstitute.org" target="_blank" style="color:var(--primary);font-weight:700;">CFA Institute (미국) →</a><br>• 비고: CBT 상시접수</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('📈 공인재무분석사 (CFA) 시험', '20260201', '20260202', '주관: CFA Institute (미국) | 공식사이트: https://www.cfainstitute.org')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>📈 재무위험관리사 (FRM)</h4>
+                        <p>• 시험 월/일정: 5월, 11월&nbsp;&nbsp;• 연2회<br>
+                        • 주관: <a href="https://www.garp.org" target="_blank" style="color:var(--primary);font-weight:700;">GARP (미국) →</a><br>• 비고: Part1·2 동시응시 가능</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('📈 재무위험관리사 (FRM) 일정 확인', '20260101', '20260102', '주관: GARP (미국) | 공식사이트: https://www.garp.org | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>📈 금융투자분석사</h4>
+                        <p>• 시험 월/일정: 상반기·하반기 / (일정 공고 기준)&nbsp;&nbsp;• 연2~3회<br>
+                        • 주관: <a href="https://license.kofia.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국금융투자협회 →</a><br>• 비고: 협회 공고 확인 필요</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('📈 금융투자분석사 일정 확인', '20260101', '20260102', '주관: 한국금융투자협회 | 공식사이트: https://license.kofia.or.kr | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>📈 투자자산운용사</h4>
+                        <p>• 시험 월/일정: 상반기·하반기 / (일정 공고 기준)&nbsp;&nbsp;• 연2~3회<br>
+                        • 주관: <a href="https://license.kofia.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국금융투자협회 →</a><br>• 비고: 협회 공고 확인 필요</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('📈 투자자산운용사 일정 확인', '20260101', '20260102', '주관: 한국금융투자협회 | 공식사이트: https://license.kofia.or.kr | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>📈 파생상품투자권유자문인력</h4>
+                        <p>• 시험 월/일정: 상시 CBT&nbsp;&nbsp;• 수시<br>
+                        • 주관: <a href="https://license.kofia.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국금융투자협회 →</a><br>• 비고: 상시 응시 가능</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('📈 파생상품투자권유자문인력 일정 확인', '20260101', '20260102', '주관: 한국금융투자협회 | 공식사이트: https://license.kofia.or.kr | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>🧾 공인회계사 (CPA)</h4>
+                        <p>• 시험 월/일정: 1차: 3월 / 2차: 6월&nbsp;&nbsp;• 연1회<br>
+                        • 주관: <a href="https://www.kicpa.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국공인회계사회 →</a><br>• 비고: 금융감독원 주관</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🧾 공인회계사 (CPA) 일정 확인', '20260101', '20260102', '주관: 한국공인회계사회 | 공식사이트: https://www.kicpa.or.kr | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>🧾 세무사</h4>
+                        <p>• 시험 월/일정: 1차: 4월 / 2차: 7월&nbsp;&nbsp;• 연1회<br>
+                        • 주관: <a href="https://www.kacpta.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국세무사회/국세청 →</a><br>• 비고: 2026년: 1차 4/25, 2차 7/18</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🧾 세무사 1차 시험', '20260425', '20260426', '주관: 한국세무사회/국세청 | 공식사이트: https://www.kacpta.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                        
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>🧾 국제회계사 (ACCA)</h4>
+                        <p>• 시험 월/일정: 3·6·9월 / (세션별)&nbsp;&nbsp;• 연3회<br>
+                        • 주관: <a href="https://www.accaglobal.com/en/student/exams/exam-dates.html" target="_blank" style="color:var(--primary);font-weight:700;">ACCA (영국) →</a><br>• 비고: 과목별 개별 응시 가능</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🧾 국제회계사 (ACCA) 시험', '20260301', '20260302', '주관: ACCA (영국) | 공식사이트: https://www.accaglobal.com/en/student/exams/exam-dates.html')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>🧾 전산세무회계 1급</h4>
+                        <p>• 시험 월/일정: 1·3·4·6·8·10월 / (격월 격주 토요일)&nbsp;&nbsp;• 연6회<br>
+                        • 주관: <a href="https://www.kacpta.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국세무사회 →</a><br>• 비고: 전산세무 1·2급, 전산회계 1·2급</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🧾 전산세무회계 1급 시험', '20260101', '20260102', '주관: 한국세무사회 | 공식사이트: https://www.kacpta.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>🧾 재경관리사</h4>
+                        <p>• 시험 월/일정: 1·3·4·5·6·7·9·11월 / (삼일회계법인 주관)&nbsp;&nbsp;• 연8회<br>
+                        • 주관: <a href="https://www.kicpa.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국공인회계사회 →</a><br>• 비고: 2026년: 1/31 등 8회 시행</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🧾 재경관리사 시험', '20260131', '20260201', '주관: 한국공인회계사회 | 공식사이트: https://www.kicpa.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>🏢 경영지도사</h4>
+                        <p>• 시험 월/일정: 1차: 7월 / 2차: 11월&nbsp;&nbsp;• 연1회<br>
+                        • 주관: <a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">중소벤처기업부 →</a><br>• 비고: 한국산업인력공단 시행</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🏢 경영지도사 일정 확인', '20260101', '20260102', '주관: 중소벤처기업부 | 공식사이트: https://www.q-net.or.kr | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>🏢 유통관리사 2급</h4>
+                        <p>• 시험 월/일정: 5·8·11월&nbsp;&nbsp;• 연3회<br>
+                        • 주관: <a href="https://license.korcham.net" target="_blank" style="color:var(--primary);font-weight:700;">대한상공회의소 →</a></p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🏢 유통관리사 2급 시험', '20260501', '20260502', '주관: 대한상공회의소 | 공식사이트: https://license.korcham.net')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>🏢 물류관리사</h4>
+                        <p>• 시험 월/일정: 7월&nbsp;&nbsp;• 연1회<br>
+                        • 주관: <a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">국토교통부 →</a><br>• 비고: 한국산업인력공단 시행</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🏢 물류관리사 일정 확인', '20260101', '20260102', '주관: 국토교통부 | 공식사이트: https://www.q-net.or.kr | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>📊 사회조사분석사 2급</h4>
+                        <p>• 시험 월/일정: 필기: 3·8월 / 실기: 5·10월&nbsp;&nbsp;• 연2회<br>
+                        • 주관: <a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국산업인력공단 →</a></p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('📊 사회조사분석사 2급 시험', '20260301', '20260302', '주관: 한국산업인력공단 | 공식사이트: https://www.q-net.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="finance">
+                    <div class="cal-card-info">
+                        <h4>🏢 소비자전문상담사 2급</h4>
+                        <p>• 시험 월/일정: 9월 (필기·실기)&nbsp;&nbsp;• 연1회<br>
+                        • 주관: <a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국소비자원 →</a><br>• 비고: 한국산업인력공단 위탁 시행</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🏢 소비자전문상담사 2급 일정 확인', '20260101', '20260102', '주관: 한국소비자원 | 공식사이트: https://www.q-net.or.kr | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i>캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="trade">
+                    <div class="cal-card-info">
+                        <h4>🌐 국제무역사 (ITS)</h4>
+                        <p>• 시험 월/일정: 3·7·11월&nbsp;&nbsp;• 연3회<br>
+                        • 주관: <a href="https://newtradecampus.kita.net" target="_blank" style="color:var(--primary);font-weight:700;">한국무역협회(KITA) →</a><br>• 비고: 2026년: 3/28, 7월, 11월</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🌐 국제무역사 (ITS) 시험', '20260328', '20260329', '주관: 한국무역협회(KITA) | 공식사이트: https://newtradecampus.kita.net')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="trade">
+                    <div class="cal-card-info">
+                        <h4>🌐 무역영어 1급</h4>
+                        <p>• 시험 월/일정: 3·6·8·11월 / (연도별 변동 가능)&nbsp;&nbsp;• 연3~4회<br>
+                        • 주관: <a href="https://license.korcham.net" target="_blank" style="color:var(--primary);font-weight:700;">대한상공회의소 →</a><br>• 비고: 2025년부터 8월 추가</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🌐 무역영어 1급 시험', '20260301', '20260302', '주관: 대한상공회의소 | 공식사이트: https://license.korcham.net')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="trade">
+                    <div class="cal-card-info">
+                        <h4>🌐 관세사</h4>
+                        <p>• 시험 월/일정: 1차: 3월 / 2차: 6월&nbsp;&nbsp;• 연1회<br>
+                        • 주관: <a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">관세청 →</a><br>• 비고: 2026년: 1차 3/14, 2차 6/13</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🌐 관세사 1차 시험', '20260314', '20260315', '주관: 관세청 | 공식사이트: https://www.q-net.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                        
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="trade">
+                    <div class="cal-card-info">
+                        <h4>🌐 원산지관리사</h4>
+                        <p>• 시험 월/일정: 5·11월&nbsp;&nbsp;• 연2회<br>
+                        • 주관: <a href="https://newtradecampus.kita.net" target="_blank" style="color:var(--primary);font-weight:700;">한국무역협회(KITA) →</a></p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🌐 원산지관리사 시험', '20260501', '20260502', '주관: 한국무역협회(KITA) | 공식사이트: https://newtradecampus.kita.net')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="trade">
+                    <div class="cal-card-info">
+                        <h4>🌐 무역관리사</h4>
+                        <p>• 시험 월/일정: 상·하반기&nbsp;&nbsp;• 연2~3회<br>
+                        • 주관: <a href="https://newtradecampus.kita.net" target="_blank" style="color:var(--primary);font-weight:700;">한국무역협회(KITA) →</a><br>• 비고: 협회 공고 확인 필요</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🌐 무역관리사 일정 확인', '20260101', '20260102', '주관: 한국무역협회(KITA) | 공식사이트: https://newtradecampus.kita.net | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>💻 빅데이터분석기사</h4>
+                        <p>• 시험 월/일정: 필기: 상반기(4~5월) / 필기: 하반기(9~10월)&nbsp;&nbsp;• 연2회<br>
+                        • 주관: <a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a><br>• 비고: 2026년: 12·13회차 실기 별도 일정</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('💻 빅데이터분석기사 시험', '20260401', '20260402', '주관: 한국데이터산업진흥원 | 공식사이트: https://www.dataq.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>💻 ADsP (데이터분석 준전문가)</h4>
+                        <p>• 시험 월/일정: 3·6·9·12월 / (분기별)&nbsp;&nbsp;• 연4회<br>
+                        • 주관: <a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a><br>• 비고: 2026년: 48~51회</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('💻 ADsP (데이터분석 준전문가) 시험', '20260301', '20260302', '주관: 한국데이터산업진흥원 | 공식사이트: https://www.dataq.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>💻 SQL개발자 (SQLD)</h4>
+                        <p>• 시험 월/일정: 3·5·8·11월&nbsp;&nbsp;• 연4회<br>
+                        • 주관: <a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a><br>• 비고: 2026년: 3/7, 5/31, 8/22, 11/14</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('💻 SQL개발자 (SQLD) 시험', '20260307', '20260308', '주관: 한국데이터산업진흥원 | 공식사이트: https://www.dataq.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                        
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>🖥️ 정보처리기사</h4>
+                        <p>• 시험 월/일정: 필기: 2·5·8월 / 실기: 4·7·10월&nbsp;&nbsp;• 연3회<br>
+                        • 주관: <a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국산업인력공단 →</a></p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🖥️ 정보처리기사 시험', '20260201', '20260202', '주관: 한국산업인력공단 | 공식사이트: https://www.q-net.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>💻 ERP정보관리사 1급</h4>
+                        <p>• 시험 월/일정: 분기별 (2·4·6·8·10·12월)&nbsp;&nbsp;• 연4~8회<br>
+                        • 주관: <a href="https://www.kicpa.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국공인회계사회 →</a><br>• 비고: TAT·FAT 포함 8회 시행</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('💻 ERP정보관리사 1급 시험', '20260201', '20260202', '주관: 한국공인회계사회 | 공식사이트: https://www.kicpa.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="trade">
+                    <div class="cal-card-info">
+                        <h4>👤 공인노무사</h4>
+                        <p>• 시험 월/일정: 1차: 5월 / 2차: 8월&nbsp;&nbsp;• 연1회<br>
+                        • 주관: <a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">고용노동부 →</a><br>• 비고: 2026년: 1차 5/23, 2차 8/29~30</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('👤 공인노무사 1차 시험', '20260523', '20260524', '주관: 고용노동부 | 공식사이트: https://www.q-net.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                        
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="trade">
+                    <div class="cal-card-info">
+                        <h4>👤 인사관리사 2급</h4>
+                        <p>• 시험 월/일정: 상·하반기&nbsp;&nbsp;• 연2~4회<br>
+                        • 주관: <a href="https://www.kmtca.or.kr/" target="_blank" style="color:var(--primary);font-weight:700;">한국경영기술지도사회 →</a><br>• 비고: 민간자격 확인 필요</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('👤 인사관리사 2급 일정 확인', '20260101', '20260102', '주관: 한국경영기술지도사회 | 공식사이트: https://www.kmtca.or.kr/ | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="trade">
+                    <div class="cal-card-info">
+                        <h4>👤 직업상담사 2급</h4>
+                        <p>• 시험 월/일정: 필기: 3·8월 / 실기: 5·10월&nbsp;&nbsp;• 연2회<br>
+                        • 주관: <a href="https://www.q-net.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국산업인력공단 →</a></p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('👤 직업상담사 2급 시험', '20260301', '20260302', '주관: 한국산업인력공단 | 공식사이트: https://www.q-net.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="trade">
+                    <div class="cal-card-info">
+                        <h4>👤 국제공인인사관리사 (SHRM-CP)</h4>
+                        <p>• 시험 월/일정: 5·12월&nbsp;&nbsp;• 연2회<br>
+                        • 주관: <a href="https://www.shrm.org/credentials/certifications/shrm-cp" target="_blank" style="color:var(--primary);font-weight:700;">SHRM (미국) →</a><br>• 비고: CBT 윈도우 기간</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('👤 국제공인인사관리사 (SHRM-CP) 시험', '20260501', '20260502', '주관: SHRM (미국) | 공식사이트: https://www.shrm.org/credentials/certifications/shrm-cp')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="trade">
+                    <div class="cal-card-info">
+                        <h4>💹 경제학능력인증시험 (TESAT)</h4>
+                        <p>• 시험 월/일정: 격월 (2·4·6·8·10·12월 예정)&nbsp;&nbsp;• 연6회<br>
+                        • 주관: <a href="https://www.tesat.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국경제신문사 →</a></p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('💹 경제학능력인증시험 (TESAT) 시험', '20260201', '20260202', '주관: 한국경제신문사 | 공식사이트: https://www.tesat.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>🔬 데이터분석 전문가 (ADP)</h4>
+                        <p>• 시험 월/일정: 필기: 상·하반기 / 실기: 별도 일정&nbsp;&nbsp;• 연2회<br>
+                        • 주관: <a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a><br>• 비고: 2026년 일정 공고 확인</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🔬 데이터분석 전문가 (ADP) 일정 확인', '20260101', '20260102', '주관: 한국데이터산업진흥원 | 공식사이트: https://www.dataq.or.kr | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>🔬 데이터분석 준전문가 (ADsP)</h4>
+                        <p>• 시험 월/일정: 3·6·9·12월&nbsp;&nbsp;• 연4회<br>
+                        • 주관: <a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a><br>• </p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🔬 데이터분석 준전문가 (ADsP) 시험', '20260301', '20260302', '주관: 한국데이터산업진흥원 | 공식사이트: https://www.dataq.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>🗄️ SQL 전문가 (SQLP)</h4>
+                        <p>• 시험 월/일정: 4·10월&nbsp;&nbsp;• 연2회<br>
+                        • 주관: <a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a><br>• 비고: 필기+실기</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🗄️ SQL 전문가 (SQLP) 시험', '20260401', '20260402', '주관: 한국데이터산업진흥원 | 공식사이트: https://www.dataq.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>🗄️ SQL 개발자 (SQLD)</h4>
+                        <p>• 시험 월/일정: 3·5·8·11월&nbsp;&nbsp;• 연4회<br>
+                        • 주관: <a href="https://www.dataq.or.kr" target="_blank" style="color:var(--primary);font-weight:700;">한국데이터산업진흥원 →</a><br></p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('🗄️ SQL 개발자 (SQLD) 시험', '20260301', '20260302', '주관: 한국데이터산업진흥원 | 공식사이트: https://www.dataq.or.kr')"><i class="fa-solid fa-calendar-check"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>📋 컴퓨터활용능력 1급</h4>
+                        <p>• 시험 월/일정: 상시 CBT (연중)&nbsp;&nbsp;• 상시<br>
+                        • 주관: <a href="https://license.korcham.net" target="_blank" style="color:var(--primary);font-weight:700;">대한상공회의소 →</a><br>• 비고: 필기 상시, 실기 월 2~3회</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('📋 컴퓨터활용능력 1급 일정 확인', '20260101', '20260102', '주관: 대한상공회의소 | 공식사이트: https://license.korcham.net | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>📐 SAS 국제자격증 (Base/Adv)</h4>
+                        <p>• 시험 월/일정: 상시 CBT (VUE 센터)&nbsp;&nbsp;• 수시<br>
+                        • 주관: <a href="https://www.sas.com/ko_kr/training/home/int-certificate.html" target="_blank" style="color:var(--primary);font-weight:700;">SAS Institute →</a><br>• 비고: 온라인/오프라인 응시</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('📐 SAS 국제자격증 (Base/Adv) 일정 확인', '20260101', '20260102', '주관: SAS Institute | 공식사이트: https://www.sas.com/ko_kr/training/home/int-certificate.html | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i>캘린더 등록</button>
+                    </div>
+                </div>
+                <div class="cal-card" data-cat="data">
+                    <div class="cal-card-info">
+                        <h4>📊 경영정보시각화능력</h4>
+                        <p>• 시험 월/일정: 분기별 (상시 근접)&nbsp;&nbsp;• 연4~6회<br>
+                        • 주관: <a href="https://license.korcham.net/co/examguide.do?cd=0108&mm=28" target="_blank" style="color:var(--primary);font-weight:700;">대한상공회의소 →</a><br>• 비고: 대한상공회의소 일정 공고 확인</p>
+                    </div>
+                    <div class="cal-btn-group" style="flex-wrap:wrap;gap:6px;">
+                        <button class="cal-btn" onclick="addExamToGoogle('📊 경영정보시각화능력 일정 확인', '20260101', '20260102', '주관: 대한상공회의소 | 공식사이트: https://license.korcham.net/co/examguide.do?cd=0108&mm=28 | 정확한 일정은 공식사이트 확인')"><i class="fa-solid fa-calendar-plus"></i> 캘린더 등록</button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // 1. 휠 가로 스크롤 레이아웃 엔진
+        const scrollContainer = document.getElementById('scrollContainer');
+        const sensitivity = 3.5; 
+
+        scrollContainer.addEventListener('wheel', (evt) => {
+            evt.preventDefault(); 
+            scrollContainer.scrollLeft += evt.deltaY * sensitivity;
+        }, { passive: false });
+
+        // 2. 단일 페이지 애플리케이션(SPA) 내비게이션 라우터
+        function showSection(id) {
+            document.querySelectorAll('section, .sub-section').forEach(s => {
+                s.classList.remove('active');
+                s.style.display = 'none';
+            });
+            
+            const target = document.getElementById(id);
+            if(target) {
+                target.style.display = 'flex';
+                setTimeout(() => target.classList.add('active'), 10);
+            }
+            
+            window.scrollTo(0, 0);
+            if(id === 'quiz') startQuiz();
+            if(id === 'library') renderTable(masterLibraryData);
+        }
+
+        // 3. 9조 수정본 오리지널 트리형 구조 퀴즈 데이터셋 백엔드 바인딩
+        const treeQuiz = {
+            "step1": {
+                stepText: "자격증 매칭 테스트 (1단계)",
+                progress: 25,
+                q: "목표 설정: 당신이 원하는 커리어의 방향성은 무엇인가요?",
+                a_title: "전문직 면허 (YES - 장기전)",
+                a_desc: "합격 시 평생의 직업과 법적 지위가 보장되는 고난도 라이선스를 원합니다.",
+                b_title: "실무 역량 (NO - 단/중기전)",
+                b_desc: "취업 및 이직 경쟁력을 빠르게 높일 수 있는 직무 중심의 스펙을 원합니다.",
+                nextA: "step2",
+                nextB: "step3"
+            },
+            "step2": {
+                stepText: "자격증 매칭 테스트 (2단계)",
+                progress: 60,
+                q: "전문가 세분화: 업무를 할 때 어떤 성향의 텍스트가 더 편한가요?",
+                a_title: "법과 절차 중심 (국가 전문직)",
+                a_desc: "조문, 규정, 법률적 해석을 다루는 '글' 형태의 업무가 좋습니다.",
+                b_title: "수치와 자본 중심 (금융·회계·데이터)",
+                b_desc: "시장 트렌드, 경제 지표, '숫자나 데이터'를 분석하는 업무가 좋습니다.",
+                nextA: "result_law",
+                nextB: "result_finance_pro"
+            },
+            "step3": {
+                stepText: "자격증 매칭 테스트 (2단계)",
+                progress: 50,
+                q: "직무 도메인: 어떤 도메인 환경에서 일하고 싶으신가요?",
+                a_title: "금융 / 데이터 / IT 부서",
+                a_desc: "기술을 다루거나 자산을 운용하여 직접적인 가치와 수익을 창출하는 도메인",
+                b_title: "경영 / 인사 / 무역 부서",
+                b_desc: "조직을 관리하고 운영하며 비즈니스를 지원하는 백오피스 및 관리 도메인",
+                nextA: "step4",
+                nextB: "step5"
+            },
+            "step4": {
+                stepText: "자격증 매칭 테스트 (3단계)",
+                progress: 85,
+                q: "기술적 깊이: 분석을 수행할 때 어떤 방식에 더 흥미를 느끼나요?",
+                a_title: "기술 및 도구 활용 (Technical Analysis)",
+                a_desc: "SQL, 파이썬 등 직접 분석 프레임워크나 툴을 다루는 실무 기술 중심",
+                b_title: "이론 및 지식 활용 (Strategic Analysis)",
+                b_desc: "통계 이론, 금융 지식을 바탕으로 현상을 판단하고 전략을 설계하는 해석 중심",
+                nextA: "result_tech_data",
+                nextB: "result_theory_data"
+            },
+            "step5": {
+                stepText: "자격증 매칭 테스트 (3단계)",
+                progress: 85,
+                q: "실무 환경: 어떤 무대의 비즈니스 환경을 선호하시나요?",
+                a_title: "글로벌 비즈니스 및 무역 실무",
+                a_desc: "외국어 인터페이스, 국제 규격, 통관 등 글로벌 무대를 대상으로 하는 환경",
+                b_title: "국내 기업 실무 및 경영 사무",
+                b_desc: "국내 세법 가이드라인, 기업 회계, 사내 인사 가이드 등 내실을 다지는 환경",
+                nextA: "result_global",
+                nextB: "result_domestic"
+            }
+        };
+
+        const finalResults = {
+            "result_law": {
+                title: "👑 법·절차 중심 국가 전문직 그룹",
+                desc: "조문과 규정을 정밀하게 해석하고 리스크를 방어하는 능력이 탁월하시군요! 높은 전문성과 독점적 업무 권한이 나오는 평생 라이선스 취득을 추천합니다.",
+                certs: ["공인노무사", "세무사", "관세사"]
+            },
+            "result_finance_pro": {
+                title: "💎 수치·자본 중심 최고 전문가 그룹",
+                desc: "자본 흐름 and 복잡한 고차원 데이터를 모델링하는 데 뛰어난 자질이 있습니다. 하이엔드 금융 시장이나 고급 데이터 분석 도메인의 최고 권위 자격을 추천합니다.",
+                certs: ["공인회계사 (CPA)", "공인재무분석사 (CFA)", "데이터분석 전문가 (ADP)"]
+            },
+            "result_tech_data": {
+                title: "💻 기술·도구 중심 데이터 실무 그룹",
+                desc: "데이터베이스에서 정보를 추출하고, 분석 툴이나 개발 시스템을 직접 빌드업하는 실무 지향적 역량이 돋보입니다. IT 및 데이터 직무 스펙의 핵심 자격증들을 추천합니다.",
+                certs: ["SQL개발자 (SQLD)", "빅데이터분석기사", "정보처리기사", "경영정보시각화능력"]
+            },
+            "result_theory_data": {
+                title: "📈 이론·해석 중심 전략 분석 그룹",
+                desc: "단순한 코딩 기술을 넘어 통계적 모델의 의미를 파악하고 가치 기반의 인사이트를 제안하는 능력이 우수합니다. 금융 자산 운용 및 통계 설계 자격을 추천합니다.",
+                certs: ["투자자산운용사", "금융투자분석사", "재무위험관리사 (FRM)", "ADsP (데이터분석 준전문가)", "사회조사분석사 2급"]
+            },
+            "result_global": {
+                title: "🌐 글로벌 비즈니스 및 무역 스펙 그룹",
+                desc: "국제 무역 규격, 외환, 외국계 기업 인사 시스템 등 글로벌 시장과의 소통과 통관 프로세스를 관리하는 실무 직무에 매우 적합합니다.",
+                certs: ["국제무역사 (ITS)", "무역영어 1급", "원산지관리사", "국제공인인사관리사 (SHRM-CP)"]
+            },
+            "result_domestic": {
+                title: "🏢 국내 기업 사무 및 경영 핵심 그룹",
+                desc: "안정적인 기업 운영을 전사적으로 지원하고, 자금 흐름과 전산 세무회계 프로세스를 책임지는 핵심적인 국내 기업 백오피스 전문가 라인을 추천합니다.",
+                certs: ["재경관리사", "전산세무회계 1급", "유통관리사 2급", "직업상담사 2급", "ERP정보관리사 1급"]
+            }
+        };
+
+        let currentStep = "step1"; 
+
+        function startQuiz() {
+            currentStep = "step1";
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            const node = treeQuiz[currentStep];
+            document.getElementById('step-indicator').innerText = node.stepText;
+            document.getElementById('progressFill').style.width = node.progress + "%";
+            document.getElementById('q-title').innerText = node.q;
+            
+            document.getElementById('optA').querySelector('b').innerText = node.a_title;
+            document.getElementById('optA').querySelector('span').innerText = node.a_desc;
+            document.getElementById('optB').querySelector('b').innerText = node.b_title;
+            document.getElementById('optB').querySelector('span').innerText = node.b_desc;
+        }
+
+        function selectOption(choice) {
+            const node = treeQuiz[currentStep];
+            const nextNode = (choice === 'A') ? node.nextA : node.nextB;
+            
+            if (nextNode.startsWith("result_")) {
+                displayResult(nextNode);
+            } else {
+                currentStep = nextNode;
+                renderQuestion();
+            }
+        }
+
+        function displayResult(resultKey) {
+            const resData = finalResults[resultKey];
+            document.getElementById('res-title').innerText = resData.title;
+            document.getElementById('res-desc').innerText = resData.desc;
+            
+            const listContainer = document.getElementById('recommended-list');
+            listContainer.innerHTML = "";
+            
+            resData.certs.forEach(certName => {
+                const matched = masterLibraryData.find(item => item.name.toLowerCase().includes(certName.toLowerCase().split(" ")[0])) || {
+                    field: "추천 직무", time: "상세 공고 참고", style: "border-left: 5px solid #64748b;"
+                };
+                
+                const cardHtml = `
+                    <div style="padding: 15px 20px; background: #f8fafc; border-radius: 12px; ${matched.style || 'border-left:5px solid var(--primary);'} display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <h5 style="font-size: 16px; color: #1e293b; font-weight:700;">${certName}</h5>
+                            <span style="font-size: 13px; font-weight:700; color: #475569;">분야: ${matched.field}</span>
+                        </div>
+                        <span style="font-size: 13px; background: #fff; padding: 4px 10px; border-radius: 20px; border: 1px solid #e2e8f0; font-weight: 700; color: var(--primary);">
+                            ⏱️ ${matched.time}
+                        </span>
+                    </div>
+                `;
+                listContainer.innerHTML += cardHtml;
+            });
+            showSection('result');
+        }
+
+        // 4. [도서관 기능 융합] 9조 리스트 통합 매스터 데이터베이스 백오피스 구축
+        const masterLibraryData = [
+            { name: "공인재무분석사 (CFA)", field: "금융·투자", diff: "★★★★★", time: "2~4년", org: "CFA Institute (미국)", type: "국제공인", cat: "finance", intro: "글로벌 금융권에서 높은 인지도를 가진 투자분석 전문 자격", style: "border-left: 5px solid #ef4444;" },
+            { name: "재무위험관리사 (FRM)", field: "금융·투자", diff: "★★★★☆", time: "1~2년", org: "GARP (미국)", type: "국제공인", cat: "finance", intro: "금융 리스크 분석과 관리에 특화된 국제 전문 자격", style: "border-left: 5px solid #ef4444;" },
+            { name: "금융투자분석사", field: "금융·투자", diff: "★★★☆☆", time: "4~6개월", org: "한국금융투자협회", type: "국내공인", cat: "finance", intro: "주식·채권 등 금융상품 분석 역량을 검증하는 자격증", style: "border-left: 5px solid #f59e0b;" },
+            { name: "투자자산운용사", field: "금융·투자", diff: "★★★☆☆", time: "3~5개월", org: "한국금융투자협회", type: "국내공인", cat: "finance", intro: "펀드와 자산 운용 실무에 필요한 대표 금융 자격증", style: "border-left: 5px solid #f59e0b;" },
+            { name: "파생상품투자권유자문인력", field: "금융·투자", diff: "★★☆☆☆", time: "1~2개월", org: "한국금융투자협회", type: "국내공인", cat: "finance", intro: "파생상품 투자 상담과 권유 업무를 위한 자격", style: "border-left: 5px solid #f59e0b;" },
+            { name: "공인회계사 (CPA)", field: "회계·세무", diff: "★★★★★", time: "3~5년", org: "한국공인회계사회", type: "국가공인", cat: "finance", intro: "회계·감사·재무 전문가를 위한 최고 수준 국가 자격증", style: "border-left: 5px solid #8b5cf6;" },
+            { name: "세무사", field: "회계·세무", diff: "★★★★☆", time: "2~4년", org: "한국세무사회/국세청", type: "국가공인", cat: "finance", intro: "세금 신고와 절세 컨설팅을 담당하는 세무 전문 자격", style: "border-left: 5px solid #8b5cf6;" },
+            { name: "국제회계사 (ACCA)", field: "회계·세무", diff: "★★★★☆", time: "2~3년", org: "ACCA (영국)", type: "국제공인", cat: "finance", intro: "글로벌 회계 기준 기반의 국제 회계 전문가 자격", style: "border-left: 5px solid #8b5cf6;" },
+            { name: "전산세무회계 1급", field: "회계·세무", diff: "★★★☆☆", time: "3~6개월", org: "한국세무사회", type: "국가공인", cat: "finance", intro: "세무·회계 실무 프로그램 활용 능력을 검증하는 자격", style: "border-left: 5px solid #64748b;" },
+            { name: "재경관리사", field: "회계·세무", diff: "★★★☆☆", time: "3~5개월", org: "한국공인회계사회", type: "국가공인", cat: "finance", intro: "기업 재무와 회계 실무 역량을 평가하는 실무형 자격증", style: "border-left: 5px solid #64748b;" },
+            { name: "경영지도사", field: "경영·컨설팅", diff: "★★★☆☆", time: "6개월~1년", org: "중소벤처기업부", type: "국가공인", cat: "finance", intro: "기업 경영 컨설팅과 문제 해결을 위한 전문가 자격", style: "border-left: 5px solid #64748b;" },
+            { name: "유통관리사 2급", field: "경영·컨설팅", diff: "★★☆☆☆", time: "1~3개월", org: "대한상공회의소", type: "국가공인", cat: "finance", intro: "유통업 운영과 관리 실무를 위한 대표 자격증", style: "border-left: 5px solid #64748b;" },
+            { name: "물류관리사", field: "경영·컨설팅", diff: "★★★☆☆", time: "3~6개월", org: "국토교통부", type: "국가공인", cat: "finance", intro: "물류·유통 시스템 운영 전문가를 위한 국가 자격", style: "border-left: 5px solid #64748b;" },
+            { name: "소비자전문상담사 2급", field: "경영·컨설팅", diff: "★★☆☆☆", time: "2~4개월", org: "한국소비자원", type: "국가공인", cat: "finance", intro: "소비자 상담과 분쟁 해결 실무를 위한 자격증", style: "border-left: 5px solid #64748b;" },
+            
+            { name: "데이터분석 전문가 (ADP)", field: "데이터·통계", diff: "★★★★★", time: "1~2년", org: "한국데이터산업진흥원", type: "국가공인", cat: "it", intro: "고급 데이터 분석 실무 역량을 검증하는 전문가 자격", style: "border-left: 5px solid #10b981;" },
+            { name: "SQL 전문가 (SQLP)", field: "DB-IT", diff: "★★★★☆", time: "6개월~1년", org: "한국데이터산업진흥원", type: "국가공인", cat: "it", intro: "데이터베이스 설계와 최적화 역량을 검증하는 고급 자격", style: "border-left: 5px solid #10b981;" },
+            { name: "빅데이터분석기사", field: "데이터·IT", diff: "★★★☆☆", time: "3~6개월", org: "한국데이터산업진흥원", type: "국가기술", cat: "it", intro: "빅데이터 분석 실무를 다루는 국가기술 자격증", style: "border-left: 5px solid #10b981;" },
+            { name: "정보처리기사", field: "데이터·IT", diff: "★★★☆☆", time: "3~6개월", org: "한국산업인력공단", type: "국가기술", cat: "it", intro: "IT 개발과 시스템 기초 역량을 검증하는 대표 자격증", style: "border-left: 5px solid #3b82f6;" },
+            { name: "사회조사분석사 2급", field: "경영·컨설팅", diff: "★★★☆☆", time: "3~5개월", org: "한국산업인력공단", type: "국가공인", cat: "it", intro: "설문조사 설계와 통계 분석 실무 자격증", style: "border-left: 5px solid #64748b;" },
+            { name: "컴퓨터활용능력 1급", field: "사무·데이터", diff: "★★★☆☆", time: "2~4개월", org: "대한상공회의소", type: "국가기술", cat: "it", intro: "문서·데이터 처리 능력을 검증하는 대표 사무 자격증", style: "border-left: 5px solid #3b82f6;" },
+            { name: "SAS 국제자격증 (Base/Adv)", field: "통계분석", diff: "★★★☆☆", time: "3~6개월", org: "SAS Institute", type: "국제자격", cat: "it", intro: "SAS 기반 데이터 분석 활용 능력을 인증하는 국제 자격", style: "border-left: 5px solid #3b82f6;" },
+            { name: "ERP정보관리사 1급", field: "데이터·IT", diff: "★★★☆☆", time: "3~5개월", org: "한국공인회계사회", type: "국가공인", cat: "it", intro: "ERP 시스템 운영과 관리 실무 역량을 검증하는 자격", style: "border-left: 5px solid #3b82f6;" },
+            { name: "ADsP (데이터분석 준전문가)", field: "데이터·IT", diff: "★★☆☆☆", time: "1~3개월", org: "한국데이터산업진흥원", type: "국가공인", cat: "it", intro: "데이터 분석 입문자를 위한 대표적인 기초 자격증", style: "border-left: 5px solid #10b981;" },
+            { name: "SQL개발자 (SQLD)", field: "데이터·IT", diff: "★★☆☆☆", time: "1~2개월", org: "한국데이터산업진흥원", type: "국가공인", cat: "it", intro: "SQL 기반 데이터 처리와 조회 실무 자격증", style: "border-left: 5px solid #10b981;" },
+            { name: "경영정보시각화능력", field: "데이터 시각화", diff: "★★☆☆☆", time: "1~3개월", org: "대한상공회의소", type: "국가기술", cat: "it", intro: "데이터를 시각적으로 분석하고 전달하는 능력을 평가하는 자격", style: "border-left: 5px solid #10b981;" },
+            
+            { name: "공인노무사", field: "인사·노무", diff: "★★★★★", time: "3~5년", org: "고용노동부", type: "국가공인", cat: "trade", intro: "노동법·인사·노무 문제를 다루는 국가 전문 자격증", style: "border-left: 5px solid #8b5cf6;" },
+            { name: "국제공인인사관리사 (SHRM-CP)", field: "인사·노무", diff: "★★★★☆", time: "1~2년", org: "SHRM (미국)", type: "국제공인", cat: "trade", intro: "글로벌 인사관리 실무자를 위한 국제 HR 자격", style: "border-left: 5px solid #8b5cf6;" },
+            { name: "직업상담사 2급", field: "인사·노무", diff: "★★★☆☆", time: "3~5개월", org: "한국산업인력공단", type: "국가공인", cat: "trade", intro: "진로 상담과 취업 지원 전문가를 위한 국가 자격", style: "border-left: 5px solid #64748b;" },
+            { name: "경제학능력인증시험 (TESAT)", field: "인사·노무", diff: "★★★☆☆", time: "2~4개월", org: "한국경제신문사", type: "민간공인", cat: "trade", intro: "경제 이해력과 사고력을 평가하는 인증 시험", style: "border-left: 5px solid #64748b;" },
+            { name: "인사관리사 2급", field: "인사·노무", diff: "★★☆☆☆", time: "1~3개월", org: "한국경영기술지도사회", type: "민간공인", cat: "trade", intro: "기업 인사관리 기본 실무 역량을 검증하는 자격증", style: "border-left: 5px solid #64748b;" },
+            { name: "관세사", field: "무역·국제", diff: "★★★★☆", time: "2~3년", org: "관세청", type: "국가공인", cat: "trade", intro: "수출입 통관과 관세 업무를 담당하는 국가 전문 자격증", style: "border-left: 5px solid #8b5cf6;" },
+            { name: "국제무역사 (ITS)", field: "무역·국제", diff: "★★★☆☆", time: "4~6개월", org: "한국무역협회(KITA)", type: "국가공인", cat: "trade", intro: "무역 실무 전반을 다루는 대표 무역 자격증", style: "border-left: 5px solid #ec4899;" },
+            { name: "무역영어 1급", field: "무역·국제", diff: "★★★☆☆", time: "3~6개월", org: "대한상공회의소", type: "국가공인", cat: "trade", intro: "무역 문서 작성과 실무 영어 활용 능력을 검증하는 자격", style: "border-left: 5px solid #ec4899;" },
+            { name: "원산지관리사", field: "무역·국제", diff: "★★★☆☆", time: "4~6개월", org: "한국무역협회(KITA)", type: "국가공인", cat: "trade", intro: "FTA와 원산지 판정 업무를 위한 전문 자격증", style: "border-left: 5px solid #ec4899;" },
+            { name: "무역관리사", field: "무역·국제", diff: "★★★☆☆", time: "3~5개월", org: "한국무역협회(KITA)", type: "국가공인", cat: "trade", intro: "무역 운영과 관리 실무 역량을 검증하는 자격증", style: "border-left: 5px solid #ec4899;" }
+        ];
+
+        let currentFilterTab = 'all';
+        let sortDirection = true;
+
+        function renderTable(data) {
+            const tbody = document.getElementById('certTableBody');
+            tbody.innerHTML = '';
+
+            if(data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:30px; color:#94a3b8; font-weight:700;">검색 단어와 일치하는 자격증 정보가 없습니다.</td></tr>`;
+                return;
+            }
+
+            data.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = 'clickable-row';
+                tr.dataset.name = item.name;
+
+                const badgeClass = item.type.includes('국제') || item.type.includes('국가공인') ? 'badge-primary' : 'badge-success';
+
+                tr.innerHTML = `
+                    <td><b style="font-weight:700;">${item.name}</b></td>
+                    <td>${item.field}</td>
+                    <td style="color:#f59e0b; font-weight:700;">${item.diff}</td>
+                    <td>${item.time}</td>
+                    <td><span class="badge ${badgeClass}">${item.type}</span></td>
+                `;
+
+                tr.onclick = () => showDetail(item, tr);
+                tbody.appendChild(tr);
+            });
+        }
+
+
+        // 5. 도서관 내 실시간 동적 검색 및 탭 엔진 기능 추가
+        function filterCertificates() {
+            const keyword = document.getElementById('certSearch').value.toLowerCase();
+            const filtered = masterLibraryData.filter(item => {
+                const matchesTab = currentFilterTab === 'all' || item.cat === currentFilterTab;
+                const matchesKeyword = item.name.toLowerCase().includes(keyword) || item.field.toLowerCase().includes(keyword);
+                return matchesTab && matchesKeyword;
+            });
+            renderTable(filtered);
+        }
+
+        function switchTab(tabName, btn) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentFilterTab = tabName;
+            filterCertificates();
+        }
+
+        function quickSearchLibrary(text) {
+            document.getElementById('certSearch').value = text;
+            currentFilterTab = 'all';
+            const allTabs = document.querySelectorAll('.tab-btn');
+            allTabs.forEach(b => b.classList.remove('active'));
+            allTabs[0].classList.add('active');
+            filterCertificates();
+        }
+
+        // 6. 데이터 정렬 알고리즘
+       function sortData(fieldKey) {
+    sortDirection = !sortDirection;
+    const keyword = document.getElementById('certSearch').value.toLowerCase();
+
+    let baseData = masterLibraryData.filter(item =>
+        currentFilterTab === 'all' || item.cat === currentFilterTab
+    );
+
+    if (keyword) {
+        baseData = baseData.filter(item =>
+            item.name.toLowerCase().includes(keyword) ||
+            item.field.toLowerCase().includes(keyword)
+        );
+    }
+
+    // 준비기간 문자열을 개월 수 숫자로 변환
+   function parseDuration(timeStr) {
+    if (!timeStr) return 9999;
+
+    let months = [];
+
+    const yearMatches = [...timeStr.matchAll(/(\d+)년/g)];
+    yearMatches.forEach(m => months.push(parseInt(m[1]) * 12));
+
+    const monthMatches = [...timeStr.matchAll(/(\d+)개월/g)];
+    monthMatches.forEach(m => months.push(parseInt(m[1])));
+
+    if (months.length > 0) {
+        return months.reduce((sum, val) => sum + val, 0) / months.length;
+    }
+
+    return 9999;
+}
+
+    baseData.sort((a, b) => {
+        let valA, valB;
+
+        if (fieldKey === 'duration') {
+            valA = parseDuration(a.time);
+            valB = parseDuration(b.time);
+            return sortDirection ? valA - valB : valB - valA;
+        }
+
+        valA = fieldKey === 'name' ? a.name :
+               fieldKey === 'field' ? a.field :
+               fieldKey === 'difficulty' ? a.diff :
+               fieldKey === 'type' ? a.type : '';
+
+        valB = fieldKey === 'name' ? b.name :
+               fieldKey === 'field' ? b.field :
+               fieldKey === 'difficulty' ? b.diff :
+               fieldKey === 'type' ? b.type : '';
+
+        return sortDirection
+            ? valA.localeCompare(valB)
+            : valB.localeCompare(valA);
+    });
+
+    renderTable(baseData);
+}
+
+        // 7. 행 바로 아래 인라인 펼침 패널
+        function showDetail(item, row) {
+            // 이미 열려 있는 패널 제거
+            const existing = document.getElementById('detailPanel');
+            if (existing) existing.closest('tr')?.remove();
+
+            // 같은 행을 다시 클릭하면 닫기
+            if (row.dataset.open === 'true') {
+                row.dataset.open = 'false';
+                return;
+            }
+
+            // 다른 행의 open 상태 초기화
+            document.querySelectorAll('.clickable-row').forEach(r => r.dataset.open = 'false');
+            row.dataset.open = 'true';
+
+            const badgeClass = item.type.includes('국제') || item.type.includes('국가공인') ? 'badge-primary' : 'badge-success';
+
+            // 패널 행 삽입 (클릭한 tr 바로 다음에)
+            const detailTr = document.createElement('tr');
+            detailTr.className = 'inline-detail-row';
+            detailTr.innerHTML = `
+                <td colspan="5">
+                    <div class="detail-panel" id="detailPanel">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                            <h4>📌 ${item.name}</h4>
+                            <button onclick="closeDetail()" style="background:transparent;border:none;color:#ef4444;font-size:22px;cursor:pointer;line-height:1;padding:0 0 4px 12px;">✕</button>
+                        </div>
+                        <p>
+                            <div style="background:#eef4fb; padding:10px 14px; border-radius:10px; margin-bottom:12px; color:#334155;">
+                                💡 ${item.intro || '자격증 소개 정보가 준비중입니다.'}
+                            </div>
+                            <b>직무 세부분야:</b> ${item.field}<br>
+                            <b>평균 권장 준비기간:</b> ${item.time}<br>
+                            <b>검정 주관기관:</b> ${item.org} &nbsp;<span class="badge ${badgeClass}">${item.type}</span><br><br>
+                            <span style="color:#64748b; font-size:13px; font-weight:700;">
+                                * 상기 내용은 일반 응시 기준이며, 세부 면제 조건은 주관처 공고를 반드시 확인하세요.
+                            </span>
+                        </p>
+                    </div>
+                </td>
+            `;
+            row.after(detailTr);
+
+            // 패널이 보이도록 부드럽게 스크롤
+            detailTr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+    // 8. 오리지널 구글 캘린더 등록 API 인터페이스 파서
+    function addExamToGoogle(title, startDate, endDate, details = 'StatCert에서 등록한 시험 일정입니다.') {
+        const baseUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE";
+        const textParam = `&text=${encodeURIComponent(title)}`;
+        const datesParam = `&dates=${startDate}/${endDate}`; 
+        const detailsParam = `&details=${encodeURIComponent(details)}`;
+        
+        const googleCalendarUrl = baseUrl + textParam + datesParam + detailsParam;
+        window.open(googleCalendarUrl, '_blank');
+    }
+    // 9. 닫기 버튼 기능
+    function closeDetail() {
+        const existing = document.getElementById('detailPanel');
+        if (existing) {
+            const tr = existing.closest('tr');
+            // 해당 데이터 행의 open 상태도 초기화
+            if (tr && tr.previousElementSibling) {
+                tr.previousElementSibling.dataset.open = 'false';
+            }
+            tr?.remove();
+        }
+    }
+    </script>
+</body>
+</html>
